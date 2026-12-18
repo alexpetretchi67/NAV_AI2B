@@ -1,0 +1,457 @@
+[
+ {
+  "id": "tab1",
+  "type": "tab",
+  "label": "NavAI D11 · Panel",
+  "disabled": false,
+  "info": "D11 · Panel de Node-RED con mensajes simulados (H4)\nTemas y JSON según el D10 (NavAI_2B_temas_mqtt_v1)."
+ },
+ {
+  "id": "c1",
+  "type": "comment",
+  "z": "tab1",
+  "name": "1 · SIMULADOR: publica 10 detecciones inventadas (sustituye a la cámara hasta el H5)",
+  "info": "",
+  "x": 330,
+  "y": 40,
+  "wires": []
+ },
+ {
+  "id": "inj1",
+  "type": "inject",
+  "z": "tab1",
+  "name": "Enviar 10 mensajes",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "",
+  "payload": "",
+  "payloadType": "date",
+  "x": 150,
+  "y": 100,
+  "wires": [
+   [
+    "fsim"
+   ]
+  ]
+ },
+ {
+  "id": "fsim",
+  "type": "function",
+  "z": "tab1",
+  "name": "Generar JSON simulado",
+  "func": "function isoLocal(d){const p=n=>String(n).padStart(2,'0');const off=-d.getTimezoneOffset();const s=off>=0?'+':'-';const a=Math.abs(off);return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())+'.'+String(d.getMilliseconds()).padStart(3,'0')+s+p(Math.floor(a/60))+':'+p(a%60);}\n// Simulador del H4: publica 10 detecciones inventadas, una cada segundo\nconst clases = ['persona', 'mochila'];\nfor (let i = 1; i <= 10; i++) {\n    setTimeout(() => {\n        const msg = {\n            topic: 'navai/2b/deteccion',\n            payload: {\n                id: i,\n                clase: clases[i % 2],\n                distancia_m: Math.round((0.5 + Math.random() * 2.5) * 100) / 100,\n                confianza: Math.round((0.6 + Math.random() * 0.39) * 100) / 100,\n                hora: isoLocal(new Date()),\n                origen: 'simulado'\n            }\n        };\n        node.send(msg);\n        node.status({fill: 'blue', shape: 'dot', text: 'enviado ' + i + ' de 10'});\n    }, (i - 1) * 1000);\n}\nreturn null;\n",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 380,
+  "y": 100,
+  "wires": [
+   [
+    "mout1",
+    "dbg1"
+   ]
+  ]
+ },
+ {
+  "id": "mout1",
+  "type": "mqtt out",
+  "z": "tab1",
+  "name": "Publicar navai/2b/deteccion",
+  "topic": "navai/2b/deteccion",
+  "qos": "1",
+  "retain": "false",
+  "respTopic": "",
+  "contentType": "",
+  "userProps": "",
+  "correl": "",
+  "expiry": "",
+  "broker": "b1",
+  "x": 640,
+  "y": 100,
+  "wires": []
+ },
+ {
+  "id": "dbg1",
+  "type": "debug",
+  "z": "tab1",
+  "name": "Enviado",
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "payload",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "x": 600,
+  "y": 150,
+  "wires": []
+ },
+ {
+  "id": "inj2",
+  "type": "inject",
+  "z": "tab1",
+  "name": "Estado: en marcha",
+  "props": [
+   {
+    "p": "payload"
+   }
+  ],
+  "repeat": "",
+  "crontab": "",
+  "once": true,
+  "onceDelay": 1,
+  "topic": "",
+  "payload": "en_marcha",
+  "payloadType": "str",
+  "x": 150,
+  "y": 200,
+  "wires": [
+   [
+    "mout2"
+   ]
+  ]
+ },
+ {
+  "id": "mout2",
+  "type": "mqtt out",
+  "z": "tab1",
+  "name": "Publicar navai/2b/estado (retenido)",
+  "topic": "navai/2b/estado",
+  "qos": "1",
+  "retain": "true",
+  "respTopic": "",
+  "contentType": "",
+  "userProps": "",
+  "correl": "",
+  "expiry": "",
+  "broker": "b1",
+  "x": 420,
+  "y": 200,
+  "wires": []
+ },
+ {
+  "id": "c2",
+  "type": "comment",
+  "z": "tab1",
+  "name": "2 · PANEL: se suscribe a los temas y muestra clase, distancia y hora",
+  "info": "",
+  "x": 300,
+  "y": 280,
+  "wires": []
+ },
+ {
+  "id": "min1",
+  "type": "mqtt in",
+  "z": "tab1",
+  "name": "Recibir navai/2b/deteccion",
+  "topic": "navai/2b/deteccion",
+  "qos": "1",
+  "datatype": "json",
+  "broker": "b1",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 160,
+  "y": 340,
+  "wires": [
+   [
+    "fproc",
+    "dbg2"
+   ]
+  ]
+ },
+ {
+  "id": "fproc",
+  "type": "function",
+  "z": "tab1",
+  "name": "Medir retraso y preparar tabla",
+  "func": "// Recibe una detección, mide el retraso y prepara la fila de la tabla\nconst d = msg.payload;\nif (typeof d !== 'object' || d === null) { node.warn('Mensaje no es JSON'); return null; }\nlet filas = flow.get('filas') || [];\nlet vistos = flow.get('vistos') || [];\nif (d.id === 1) { filas = []; vistos = []; }          // empieza una tanda nueva\nif (vistos.includes(d.id)) { return null; }          // repetido por QoS 1: se ignora\nvistos.push(d.id);\nconst retraso = Date.now() - Date.parse(d.hora);\nconst fila = {\n    'Nº': d.id,\n    'Clase': d.clase,\n    'Distancia (m)': Number(d.distancia_m).toFixed(2),\n    'Hora': String(d.hora).substring(11, 23),\n    'Retraso (ms)': retraso,\n    'Menos de 2 s': retraso < 2000 ? 'SÍ' : 'NO'\n};\nfilas.unshift(fila);\nfilas = filas.slice(0, 20);\nflow.set('filas', filas);\nflow.set('vistos', vistos);\nconst ok = filas.filter(f => f['Menos de 2 s'] === 'SÍ').length;\nnode.status({fill: 'green', shape: 'dot', text: filas.length + ' recibidos, ' + ok + ' en menos de 2 s'});\nreturn [\n    {payload: filas},\n    {payload: d.clase + ' a ' + Number(d.distancia_m).toFixed(2) + ' m (' + String(d.hora).substring(11, 19) + ')'},\n    {payload: filas.length + ' mensajes · ' + ok + ' en menos de 2 s'}\n];\n",
+  "outputs": 3,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 430,
+  "y": 340,
+  "wires": [
+   [
+    "tabla"
+   ],
+   [
+    "txt1"
+   ],
+   [
+    "txt2"
+   ]
+  ]
+ },
+ {
+  "id": "dbg2",
+  "type": "debug",
+  "z": "tab1",
+  "name": "Recibido",
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "payload",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "x": 400,
+  "y": 400,
+  "wires": []
+ },
+ {
+  "id": "min2",
+  "type": "mqtt in",
+  "z": "tab1",
+  "name": "Recibir navai/2b/estado",
+  "topic": "navai/2b/estado",
+  "qos": "1",
+  "datatype": "utf8",
+  "broker": "b1",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 150,
+  "y": 460,
+  "wires": [
+   [
+    "txt3"
+   ]
+  ]
+ },
+ {
+  "id": "tabla",
+  "type": "ui-table",
+  "z": "tab1",
+  "group": "gr2",
+  "name": "Tabla de detecciones",
+  "label": "Últimas detecciones",
+  "order": 1,
+  "width": 0,
+  "height": 0,
+  "maxrows": 20,
+  "passthru": false,
+  "autocols": true,
+  "showSearch": false,
+  "selectionType": "none",
+  "columns": [],
+  "mobileBreakpoint": "sm",
+  "mobileBreakpointType": "defaults",
+  "action": "replace",
+  "x": 730,
+  "y": 300,
+  "wires": []
+ },
+ {
+  "id": "txt1",
+  "type": "ui-text",
+  "z": "tab1",
+  "group": "gr1",
+  "order": 2,
+  "width": 0,
+  "height": 0,
+  "name": "Último aviso",
+  "label": "Último aviso:",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "style": false,
+  "font": "",
+  "fontSize": 16,
+  "color": "#717171",
+  "wrapText": false,
+  "className": "",
+  "x": 700,
+  "y": 340,
+  "wires": []
+ },
+ {
+  "id": "txt2",
+  "type": "ui-text",
+  "z": "tab1",
+  "group": "gr1",
+  "order": 3,
+  "width": 0,
+  "height": 0,
+  "name": "Contador",
+  "label": "Recibidos:",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "style": false,
+  "font": "",
+  "fontSize": 16,
+  "color": "#717171",
+  "wrapText": false,
+  "className": "",
+  "x": 690,
+  "y": 380,
+  "wires": []
+ },
+ {
+  "id": "txt3",
+  "type": "ui-text",
+  "z": "tab1",
+  "group": "gr1",
+  "order": 1,
+  "width": 0,
+  "height": 0,
+  "name": "Estado",
+  "label": "Estado del sistema:",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "style": false,
+  "font": "",
+  "fontSize": 16,
+  "color": "#717171",
+  "wrapText": false,
+  "className": "",
+  "x": 420,
+  "y": 460,
+  "wires": []
+ },
+ {
+  "id": "b1",
+  "type": "mqtt-broker",
+  "name": "Mosquitto local",
+  "broker": "localhost",
+  "port": "1883",
+  "clientid": "",
+  "autoConnect": true,
+  "usetls": false,
+  "protocolVersion": "4",
+  "keepalive": "60",
+  "cleansession": true,
+  "autoUnsubscribe": true,
+  "birthTopic": "",
+  "birthQos": "0",
+  "birthRetain": "false",
+  "birthPayload": "",
+  "birthMsg": {},
+  "closeTopic": "",
+  "closeQos": "0",
+  "closeRetain": "false",
+  "closePayload": "",
+  "closeMsg": {},
+  "willTopic": "",
+  "willQos": "0",
+  "willRetain": "false",
+  "willPayload": "",
+  "willMsg": {},
+  "userProps": "",
+  "sessionExpiry": ""
+ },
+ {
+  "id": "ub1",
+  "type": "ui-base",
+  "name": "NavAI",
+  "path": "/dashboard",
+  "includeClientData": true,
+  "acceptsClientConfig": [
+   "ui-notification",
+   "ui-control"
+  ],
+  "showPathInSidebar": false,
+  "showPageTitle": true,
+  "navigationStyle": "default",
+  "titleBarStyle": "default"
+ },
+ {
+  "id": "th1",
+  "type": "ui-theme",
+  "name": "NavAI tema",
+  "colors": {
+   "surface": "#1f3a5a",
+   "primary": "#0094ce",
+   "bgPage": "#eeeeee",
+   "groupBg": "#ffffff",
+   "groupOutline": "#cccccc"
+  },
+  "sizes": {
+   "density": "default",
+   "pagePadding": "12px",
+   "groupGap": "12px",
+   "groupBorderRadius": "4px",
+   "widgetGap": "12px"
+  }
+ },
+ {
+  "id": "pg1",
+  "type": "ui-page",
+  "name": "NavAI · Detecciones",
+  "ui": "ub1",
+  "path": "/navai",
+  "icon": "eye",
+  "layout": "grid",
+  "theme": "th1",
+  "breakpoints": [
+   {
+    "name": "Default",
+    "px": "0",
+    "cols": "3"
+   },
+   {
+    "name": "Tablet",
+    "px": "576",
+    "cols": "6"
+   },
+   {
+    "name": "Small Desktop",
+    "px": "768",
+    "cols": "9"
+   },
+   {
+    "name": "Desktop",
+    "px": "1024",
+    "cols": "12"
+   }
+  ],
+  "order": 1,
+  "className": "",
+  "visible": "true",
+  "disabled": "false"
+ },
+ {
+  "id": "gr1",
+  "type": "ui-group",
+  "name": "Resumen",
+  "page": "pg1",
+  "width": "12",
+  "height": "1",
+  "order": 1,
+  "showTitle": true,
+  "className": "",
+  "visible": "true",
+  "disabled": "false",
+  "groupType": "default"
+ },
+ {
+  "id": "gr2",
+  "type": "ui-group",
+  "name": "Detecciones (clase, distancia y hora)",
+  "page": "pg1",
+  "width": "12",
+  "height": "1",
+  "order": 2,
+  "showTitle": true,
+  "className": "",
+  "visible": "true",
+  "disabled": "false",
+  "groupType": "default"
+ }
+]
