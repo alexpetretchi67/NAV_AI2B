@@ -1,0 +1,7 @@
+# Privacidad (D9): nunca se suben imágenes con personas
+NavAI_imagenes_privadas/
+python/evidencias/
+evidencias/
+# Modelos y cachés de Python
+*.pt
+__pycache__/
